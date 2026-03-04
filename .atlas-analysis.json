@@ -1,0 +1,58 @@
+{
+  "projectType": "general",
+  "projectName": "Wave Function Collapse",
+  "projectDescription": "A visual implementation of the Wave Function Collapse algorithm for procedural pattern generation using p5.js",
+  "theme": "palm",
+  "primaryColor": "#8B5CF6",
+  "lightColor": "#A78BFA",
+  "darkColor": "#6D28D9",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": [
+          "introduction",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Core Concepts",
+        "pages": [
+          "concepts/algorithm",
+          "concepts/tiles",
+          "concepts/entropy"
+        ]
+      },
+      {
+        "group": "API Reference",
+        "pages": [
+          "api/tile",
+          "api/cell",
+          "api/functions"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/customizing-tiles",
+          "guides/grid-configuration"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Visual Wave Function Collapse algorithm implementation",
+    "Configurable grid size for pattern generation",
+    "Real-time entropy visualization",
+    "Tile rotation and edge constraint system",
+    "Circuit-themed tile graphics"
+  ],
+  "publicApiSurface": [
+    "Tile class with edges and rotation",
+    "Cell class for grid state management",
+    "setup() - Initialize tiles and grid",
+    "draw() - Main WFC algorithm loop",
+    "startOver() - Reset grid",
+    "checkValid() - Validate tile options against constraints"
+  ]
+}
