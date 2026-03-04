@@ -1,0 +1,377 @@
+---
+title: Core functions
+description: Main algorithm functions for loading, initialization, constraint checking, and Wave Function Collapse execution
+---
+
+These functions orchestrate the Wave Function Collapse algorithm, from loading tile images to running the constraint propagation loop.
+
+## preload()
+
+Loads all tile images before the sketch starts. This is a p5.js lifecycle function that runs once before `setup()`.
+
+```javascript
+function preload()
+```
+
+The function loads 13 tile images (indexed 0-12) from the `circuit` directory:
+
+```javascript
+function preload() {
+  let path = 'circuit';
+  for (let i = 0; i < 13; i++) {
+    tileImages[i] = loadImage(path + '/' + i + '.png');
+  }
+}
+```
+
+You can modify the `path` variable to load tiles from a different directory and adjust the loop count to match your tileset size.
+
+## setup()
+
+Initializes the canvas, creates base tiles with edge patterns, generates rotated variants, analyzes tile compatibility, and creates the initial grid. This is a p5.js lifecycle function that runs once after `preload()`.
+
+```javascript
+function setup()
+```
+
+### Initialization process
+
+```javascript
+function setup() {
+  // 1. Create responsive square canvas
+  size = window.innerWidth < window.innerHeight ? window.innerWidth : window.innerHeight;
+  size -= 15;
+  createCanvas(size, size);
+  background(27, 27, 27);
+
+  // 2. Create base tiles with edge patterns [up, right, down, left]
+  tiles.push(new Tile(tileImages[0], ["AAA", "AAA", "AAA", "AAA"], 0));
+  tiles.push(new Tile(tileImages[1], ["BBB", "BBB", "BBB", "BBB"], 0));
+  tiles.push(new Tile(tileImages[2], ["BBB", "BCB", "BBB", "BBB"], 3));
+  tiles.push(new Tile(tileImages[3], ["BBB", "BDB", "BBB", "BDB"], 1));
+  tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));
+  tiles.push(new Tile(tileImages[5], ["ABB", "BBB", "BBB", "BBA"], 3));
+  tiles.push(new Tile(tileImages[6], ["BBB", "BCB", "BBB", "BCB"], 1));
+  tiles.push(new Tile(tileImages[7], ["BDB", "BCB", "BDB", "BCB"], 1));
+  tiles.push(new Tile(tileImages[8], ["BDB", "BBB", "BCB", "BBB"], 3));
+  tiles.push(new Tile(tileImages[9], ["BCB", "BCB", "BBB", "BCB"], 3));
+  tiles.push(new Tile(tileImages[10], ["BCB", "BCB", "BCB", "BCB"], 1));
+  tiles.push(new Tile(tileImages[11], ["BCB", "BCB", "BBB", "BBB"], 3));
+  tiles.push(new Tile(tileImages[12], ["BBB", "BCB", "BBB", "BCB"], 1));
+
+  // 3. Generate rotated tile variants
+  let len = tiles.length;
+  for (let i = 0; i < len; i++) {
+    for (let j = 1; j < tiles[i].r + 1; j++) {
+      tiles.push(tiles[i].rotate(j));
+    }
+  }
+
+  // 4. Analyze tile compatibility (populate up/right/down/left arrays)
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+    tile.analyze(tiles);
+  }
+
+  // 5. Initialize grid
+  startOver();
+}
+```
+
+### Edge pattern encoding
+
+Edge patterns use letter codes to define connectivity:
+- `"AAA"` matches with `"AAA"` (reversed)
+- `"BBB"` matches with `"BBB"` (reversed)
+- `"BCB"` matches with `"BCB"` (reversed, creates symmetric connection)
+- `"BDB"` matches with `"BDB"` (reversed)
+- `"ABB"` matches with `"BBA"` (reversed, creates asymmetric connection)
+
+The reversal is handled by `compairEdges()` to ensure proper connectivity.
+
+## startOver()
+
+Resets the grid to its initial state with all cells uncollapsed and all tile options available. Called by `setup()` and when contradictions are detected.
+
+```javascript
+function startOver()
+```
+
+```javascript
+function startOver() {
+  // Initialize each cell with all possible tiles
+  for (let i = 0; i < DIM * DIM; i++) {
+    grid[i] = new Cell(tiles.length);
+  }
+  
+  // Calculate cell dimensions
+  w = width / DIM;
+  h = height / DIM;
+
+  // Draw empty grid background
+  for (let j = 0; j < DIM; j++) {
+    for (let i = 0; i < DIM; i++) {
+      fill(27);
+      stroke(70);
+      rect(i * w, j * h, w, h);
+    }
+  }
+}
+```
+
+The grid dimension `DIM` is set via user prompt at initialization, capped at 80 to prevent performance issues.
+
+## draw()
+
+The main Wave Function Collapse loop that runs every frame. Selects the cell with minimum entropy, collapses it to a single tile, propagates constraints to neighbors, and renders the result.
+
+```javascript
+function draw()
+```
+
+### Algorithm steps
+
+```javascript
+function draw() {
+  // 1. Find uncollapsed cells
+  var gridCopy = grid.slice();
+  gridCopy = gridCopy.filter(a => !a.collapsed);
+
+  // 2. Check if complete
+  if (gridCopy.length == 0) {
+    noLoop();
+    return;
+  }
+
+  // 3. Sort by entropy (number of options)
+  gridCopy.sort((a, b) => {
+    return a.options.length - b.options.length
+  })
+
+  // 4. Get all cells with minimum entropy
+  let len = gridCopy[0].options.length;
+  let stopIndex = 0;
+  for (let i = 0; i < gridCopy.length; i++) {
+    if (gridCopy[i].options.length > len) {
+      stopIndex = i;
+      break;
+    }
+  }
+  stopIndex && gridCopy.splice(stopIndex);
+
+  // 5. Pick random cell from minimum entropy set
+  const cell = random(gridCopy);
+  cell.collapsed = true;
+
+  // 6. Collapse to random tile from options
+  const pick = random(cell.options);
+  if (pick === undefined) {
+    startOver()
+    return;
+  }
+  cell.options = [pick];
+  
+  // 7. Render collapsed cells
+  for (let j = 0; j < DIM; j++) {
+    for (let i = 0; i < DIM; i++) {
+      let cell = grid[i + j * DIM];
+      if (cell.collapsed) {
+        let index = cell.options[0];
+        image(tiles[index].img, i * w, j * h, w, h);
+      }
+    }
+  }
+
+  // 8. Propagate constraints
+  const nextGrid = [];
+  for (let j = 0; j < DIM; j++) {
+    for (let i = 0; i < DIM; i++) {
+      let index = i + j * DIM;
+      if (grid[index].collapsed) {
+        nextGrid[index] = grid[index];
+      } else {
+        let options = new Array(tiles.length).fill(0).map((x, i) => i);
+
+        // Look up
+        if (j > 0) {
+          let up = grid[i + (j - 1) * DIM];
+          let validOptions = [];
+          for (let option of up.options) {
+            let valid = tiles[option].down;
+            validOptions = validOptions.concat(valid);
+          }
+          checkValid(options, validOptions);
+        }
+
+        // Look right
+        if (i < DIM - 1) {
+          let right = grid[i + 1 + j * DIM];
+          let validOptions = [];
+          for (let option of right.options) {
+            let valid = tiles[option].left;
+            validOptions = validOptions.concat(valid);
+          }
+          checkValid(options, validOptions)
+        }
+
+        // Look down
+        if (j < DIM - 1) {
+          let down = grid[i + (j + 1) * DIM];
+          let validOptions = [];
+          for (let option of down.options) {
+            let valid = tiles[option].up;
+            validOptions = validOptions.concat(valid);
+          }
+          checkValid(options, validOptions)
+        }
+
+        // Look left
+        if (i > 0) {
+          let left = grid[i - 1 + j * DIM];
+          let validOptions = [];
+          for (let option of left.options) {
+            let valid = tiles[option].right;
+            validOptions = validOptions.concat(valid);
+          }
+          checkValid(options, validOptions)
+        }
+        
+        nextGrid[index] = new Cell(options);
+      }
+    }
+  }
+  grid = nextGrid;
+  
+  // 9. Render option counts for uncollapsed cells
+  textAlign(CENTER, CENTER);
+  textSize((size / DIM) / 2);
+  for (let i = 0; i < DIM; i++) {
+    for (let j = 0; j < DIM; j++) {
+      if (!grid[i + j * DIM].collapsed) {
+        fill(27);
+        rect(i * w, j * h, w, h);
+        fill(0);
+        if(grid[i + j * DIM].options.length < tiles.length) {
+          fill(255);
+        }
+        text(grid[i + j * DIM].options.length, (i * w) + (w / 2), (j * h) + (h / 2));
+      }
+    }
+  }
+}
+```
+
+### Constraint propagation
+
+For each uncollapsed cell, the function:
+1. Starts with all tiles as possible options
+2. Checks each neighboring cell (up, right, down, left)
+3. Collects valid tile indices from the neighbor's compatibility arrays
+4. Filters the current cell's options to only include valid tiles
+
+If a cell ends up with zero options, `pick` becomes `undefined` and the grid resets via `startOver()`.
+
+## checkValid()
+
+Filters an options array to only include tile indices that exist in a valid set. This function mutates the `arr` parameter.
+
+```javascript
+checkValid(arr, valid)
+```
+
+<ParamField path="arr" type="number[]">
+  The array of tile indices to filter (modified in place)
+</ParamField>
+
+<ParamField path="valid" type="number[]">
+  The array of valid tile indices to keep
+</ParamField>
+
+```javascript
+function checkValid(arr, valid) {
+  for (let i = arr.length - 1; i >= 0; i--) {
+    let element = arr[i];
+    if (!valid.includes(element)) {
+      arr.splice(i, 1);
+    }
+  }
+}
+```
+
+The function iterates backwards to safely remove invalid elements. After calling this function, `arr` contains only indices that appear in `valid`.
+
+### Example
+
+```javascript
+let options = [0, 1, 2, 3, 4, 5];
+let validOptions = [1, 3, 5, 7, 9];
+checkValid(options, validOptions);
+// options is now [1, 3, 5]
+```
+
+## compairEdges()
+
+Compares two edge patterns by checking if one is the reverse of the other. This determines if two tiles can be neighbors.
+
+```javascript
+compairEdges(a, b)
+```
+
+<ParamField path="a" type="string">
+  First edge pattern string (e.g., `"BCB"`)
+</ParamField>
+
+<ParamField path="b" type="string">
+  Second edge pattern string (e.g., `"BCB"`)
+</ParamField>
+
+<ResponseField name="return" type="boolean">
+  Returns `true` if `a` equals the reverse of `b`, otherwise `false`
+</ResponseField>
+
+```javascript
+function compairEdges(a, b) {
+  return a == rvrse(b);
+}
+```
+
+### Example
+
+```javascript
+compairEdges("ABB", "BBA") // true
+compairEdges("BCB", "BCB") // true (symmetric)
+compairEdges("AAA", "BBB") // false
+```
+
+## rvrse()
+
+Reverses a string. Helper function used by `compairEdges()` for edge pattern matching.
+
+```javascript
+rvrse(b)
+```
+
+<ParamField path="b" type="string">
+  The string to reverse
+</ParamField>
+
+<ResponseField name="return" type="string">
+  The reversed string
+</ResponseField>
+
+```javascript
+function rvrse(b) {
+  let arr = b.split('');
+  arr = arr.reverse();
+  arr = arr.join('');
+  return arr;
+}
+```
+
+### Example
+
+```javascript
+rvrse("ABB") // "BBA"
+rvrse("BCB") // "BCB"
+rvrse("AAA") // "AAA"
+```

@@ -1,80 +1,394 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get Wave Function Collapse running locally in under 2 minutes with this step-by-step guide
 ---
 
-## Get started in three steps
+## Get started in 2 minutes
 
-Get your documentation site running locally and make your first customization.
+This quickstart will get you up and running with the Wave Function Collapse visualization. No build tools or package managers required—just open a file in your browser.
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Clone the repository">
+    Download the source code to your local machine:
+
+    ```bash
+    git clone https://github.com/yourusername/wave-function-collapse.git
+    cd wave-function-collapse
+    ```
+
+    The project structure is simple:
+
+    ```
+    .
+    ├── index.html       # Main HTML file
+    ├── sketch.js        # Core WFC algorithm
+    ├── tile.js          # Tile class with rotation logic
+    ├── cell.js          # Cell class for grid state
+    └── circuit/         # Tile image assets (0.png - 12.png)
+    ```
+  </Step>
+
+  <Step title="Open in your browser">
+    Simply open `index.html` in any modern web browser:
+
+    ```bash
+    # macOS
+    open index.html
+
+    # Linux
+    xdg-open index.html
+
+    # Windows
+    start index.html
+    ```
+
+    Or double-click `index.html` in your file explorer.
+
+    <Note>
+    The project uses p5.js loaded from a CDN, so you need an internet connection for the first run.
+    </Note>
+  </Step>
+
+  <Step title="Configure your grid size">
+    When the page loads, you'll see a prompt asking for the board size:
+
+    <img src="/images/grid-prompt.png" alt="Grid size prompt" />
+
+    Enter a number between 10-40 for the best experience. The grid will be square (e.g., entering `20` creates a 20×20 grid).
+
+    <Tip>
+    **Recommended grid sizes:**
+    - **10-15**: Fast generation, good for understanding the algorithm
+    - **20-30**: Balanced speed and complexity
+    - **30-40**: Detailed patterns with more visual interest
+    - **40-80**: Slower but creates intricate designs
+    </Tip>
+
+    The code enforces a maximum dimension of 80 to prevent performance issues:
+
+    ```javascript sketch.js
+    var DIM = parseInt(prompt("Enter board Size:")) || 10;
+    if(DIM > 80)
+      DIM = 80;
+    ```
+  </Step>
+
+  <Step title="Watch the magic happen">
+    Once you enter a size, the algorithm immediately starts generating:
+
+    1. **Empty grid appears** with a dark background
+    2. **Entropy numbers show** on each cell (initially high numbers)
+    3. **Cells collapse** one by one as patterns emerge
+    4. **Numbers turn white** when constraints reduce options
+    5. **Circuit patterns** gradually fill the entire grid
+
+    <Warning>
+    If you see the grid suddenly reset, the algorithm encountered a contradiction (no valid tiles for a cell). This is normal—it will automatically restart and try again.
+    </Warning>
+  </Step>
+</Steps>
+
+## What you'll see
+
+The visualization shows the algorithm's decision-making process in real-time.
+
+### Entropy visualization
+
+Each uncollapsed cell displays a number representing its current entropy (possible tile count):
+
+```javascript sketch.js
+for (let i = 0; i < DIM; i++) {
+  for (let j = 0; j < DIM; j++) {
+    if (!grid[i + j * DIM].collapsed) {
+      fill(27);
+      rect(i * w, j * h, w, h);
+      fill(0);
+      if(grid[i + j * DIM].options.length < tiles.length) {
+        fill(255);
+      }
+      text(grid[i + j * DIM].options.length, (i * w) + (w / 2), (j * h) + (h / 2));
+    }
+  }
+}
+```
+
+<Accordion title="Understanding the numbers">
+  - **Higher numbers (30-40+)**: Cell has many valid tile options—low certainty
+  - **Medium numbers (10-30)**: Constraints are narrowing down possibilities
+  - **Low numbers (1-9)**: High certainty—only a few tiles can fit
+  - **White numbers**: Options have been reduced from the initial maximum
+  - **No number**: Cell has collapsed and displays its final tile
+</Accordion>
+
+### Pattern generation stages
+
+<Steps>
+  <Step title="Initialization">
+    The grid initializes with all cells containing every possible tile option:
+
+    ```javascript sketch.js
+    function startOver() {
+      for (let i = 0; i < DIM * DIM; i++) {
+        grid[i] = new Cell(tiles.length);
+      }
+      w = width / DIM;
+      h = height / DIM;
+    }
+    ```
+
+    Each `Cell` object starts with an array of all tile indices:
+
+    ```javascript cell.js
+    class Cell {
+      constructor(value) {
+        this.collapsed = false;
+
+        if (value instanceof Array) {
+          this.options = value;
+        } else {
+          this.options = [];
+          for (let i = 0; i < value; i++) {
+            this.options[i] = i;
+          }
+        }
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Entropy collapse">
+    The algorithm finds cells with minimum entropy and collapses them:
+
+    ```javascript sketch.js
+    var gridCopy = grid.slice();
+    gridCopy = gridCopy.filter(a => !a.collapsed);
+
+    gridCopy.sort((a, b) => {
+      return a.options.length - b.options.length
+    })
+
+    let len = gridCopy[0].options.length;
+    let stopIndex = 0;
+
+    for (let i = 0; i < gridCopy.length; i++) {
+      if (gridCopy[i].options.length > len) {
+        stopIndex = i;
+        break;
+      }
+    }
+
+    stopIndex && gridCopy.splice(stopIndex);
+
+    const cell = random(gridCopy);
+    cell.collapsed = true;
+
+    const pick = random(cell.options);
+    if (pick === undefined) {
+      startOver()
+      return;
+    }
+
+    cell.options = [pick];
+    ```
+
+    This creates the characteristic "spreading" pattern you'll observe.
+  </Step>
+
+  <Step title="Constraint propagation">
+    After each collapse, neighboring cells update their options based on edge compatibility:
+
+    ```javascript sketch.js
+    //* look up
+    if (j > 0) {
+      let up = grid[i + (j - 1) * DIM];
+      let validOptions = [];
+      for (let option of up.options) {
+        let valid = tiles[option].down;
+        validOptions = validOptions.concat(valid);
+      }
+      checkValid(options, validOptions);
+    }
+
+    //* look right
+    if (i < DIM - 1) {
+      let right = grid[i + 1 + j * DIM];
+      let validOptions = [];
+      for (let option of right.options) {
+        let valid = tiles[option].left;
+        validOptions = validOptions.concat(valid);
+      }
+      checkValid(options, validOptions)
+    }
+    ```
+
+    The `checkValid` function removes incompatible tiles:
+
+    ```javascript sketch.js
+    function checkValid(arr, valid) {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        let element = arr[i];
+        if (!valid.includes(element)) {
+          arr.splice(i, 1);
+        }
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Completion">
+    When all cells are collapsed, the algorithm stops:
+
+    ```javascript sketch.js
+    if (gridCopy.length == 0) {
+      noLoop();
+      return;
+    }
+    ```
+
+    You'll see a complete circuit-themed pattern with no gaps or contradictions.
+  </Step>
+</Steps>
+
+## Customizing your experience
+
+### Adjusting grid size
+
+Reload the page to try different grid sizes. Here's what to expect:
+
+<CodeGroup>
+```javascript "Small grid (10×10)"
+// Fast generation (~1-2 seconds)
+// Simple patterns
+// Great for learning
+var DIM = 10;
+```
+
+```javascript "Medium grid (25×25)"
+// Moderate generation (~5-10 seconds)
+// Balanced complexity
+// Recommended for most users
+var DIM = 25;
+```
+
+```javascript "Large grid (50×50)"
+// Slower generation (~20-30 seconds)
+// Complex, detailed patterns
+// May restart multiple times
+var DIM = 50;
+```
+
+```javascript "Maximum grid (80×80)"
+// Very slow generation (~1-2 minutes)
+// Extremely intricate patterns
+// Higher chance of contradictions
+var DIM = 80;
+```
+</CodeGroup>
+
+<Warning>
+Grids larger than 80 are automatically capped for performance:
+
+```javascript sketch.js
+if(DIM > 80)
+  DIM = 80;
+```
+
+If you need larger grids, modify this value in `sketch.js:5-6`, but expect significant slowdown.
+</Warning>
+
+### Understanding the canvas
+
+The canvas size adapts to your viewport:
+
+```javascript sketch.js
+function setup() {
+  size = window.innerWidth < window.innerHeight ? window.innerWidth : window.innerHeight;
+  size -= 15;
+  createCanvas(size, size);
+  background(27, 27, 27);
+}
+```
+
+This ensures the grid is always visible regardless of your screen size.
+
+## Troubleshooting
 
 <AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
+  <Accordion title="The grid keeps restarting">
+    This is normal behavior when the algorithm encounters a contradiction (a cell with zero valid options). Contradictions are more common with:
+    - Larger grid sizes (50+)
+    - Unlucky random tile selections
+    - Edge cases in tile compatibility
+
+    The restart is automatic:
+
+    ```javascript sketch.js
+    const pick = random(cell.options);
+    if (pick === undefined) {
+      startOver()
+      return;
+    }
+    ```
+
+    If restarts happen frequently, try a smaller grid size.
   </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
+
+  <Accordion title="Numbers aren't visible">
+    If the entropy numbers are too small to read:
+    - Try a smaller grid size (10-20)
+    - The text size is calculated based on grid dimensions:
+
+    ```javascript sketch.js
+    textSize((size / DIM) / 2);
+    ```
+
+    Larger grids = smaller text. This is a trade-off for pattern complexity.
+  </Accordion>
+
+  <Accordion title="Page won't load">
+    The project requires an internet connection to load p5.js from the CDN:
+
+    ```html index.html
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.2/p5.min.js" 
+            integrity="sha512-eu9vkh+EbAsW3fMmPTj/DP5W3UegIdu0Z/OABMocvoofx43MYBkcQ9hRIVxZndV1vcCYQwBg+U1PkWl04TD0Jg==" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+    ```
+
+    Check your internet connection or download p5.js locally.
+  </Accordion>
+
+  <Accordion title="Images not loading">
+    Ensure the `circuit/` folder contains all tile images (0.png through 12.png):
+
+    ```javascript sketch.js
+    function preload() {
+      let path = 'circuit';
+      for (let i = 0; i < 13; i++) {
+        tileImages[i] = loadImage(path + '/' + i + '.png');
+      }
+    }
+    ```
+
+    If images are missing, the algorithm will fail during the preload phase.
   </Accordion>
 </AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
+Now that you have the project running, explore deeper concepts:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Understanding cells" icon="grid" href="/api/cell">
+    Learn how the Cell class manages possibilities and state
+  </Card>
+  <Card title="Tile system" icon="puzzle-piece" href="/concepts/tiles">
+    Explore how tiles define edges and rotations
+  </Card>
+  <Card title="Algorithm details" icon="brain" href="/concepts/algorithm">
+    Deep dive into the constraint propagation logic
+  </Card>
+  <Card title="Creating custom tiles" icon="paintbrush" href="/guides/customizing-tiles">
+    Design your own tile sets and edge rules
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

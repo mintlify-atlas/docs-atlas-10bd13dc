@@ -1,0 +1,287 @@
+---
+title: Grid configuration
+description: Configure grid dimensions, canvas size, and optimize performance for the Wave Function Collapse generator
+---
+
+The grid configuration controls the size and resolution of your generated output. Understanding these settings helps you balance between visual detail and generation performance.
+
+## Understanding the grid system
+
+The generator creates a square grid where each cell can contain one tile. The grid size is stored in the `DIM` variable (short for "dimension"), which represents both the width and height in cells.
+
+## Setting the grid size
+
+By default, the generator prompts you for the grid size when you load the page:
+
+```javascript sketch.js:4
+var DIM = parseInt(prompt("Enter board Size:")) || 10;
+```
+
+If you press Cancel or enter an invalid value, the grid defaults to 10×10.
+
+### Changing the default size
+
+<Steps>
+  <Step title="Open sketch.js">
+    Locate line 4 where the `DIM` variable is declared.
+  </Step>
+
+  <Step title="Modify the default value">
+    Change the fallback value from `10` to your preferred size:
+
+    ```javascript
+    var DIM = parseInt(prompt("Enter board Size:")) || 20;  // Default to 20×20
+    ```
+  </Step>
+
+  <Step title="Optional: Set a fixed size">
+    To skip the prompt entirely and use a fixed grid size:
+
+    ```javascript
+    var DIM = 15;  // Always use 15×15 grid
+    ```
+  </Step>
+</Steps>
+
+<Note>
+Grid size is always square. A DIM value of 20 creates a 20×20 grid with 400 total cells.
+</Note>
+
+## Maximum grid size
+
+The generator enforces a hard limit of 80×80 cells:
+
+```javascript sketch.js:5-6
+if(DIM > 80)
+  DIM = 80;
+```
+
+This prevents the browser from becoming unresponsive with excessively large grids.
+
+### Why 80 cells maximum?
+
+The Wave Function Collapse algorithm is computationally intensive. Each frame, the algorithm:
+
+1. Evaluates all uncollapsed cells
+2. Sorts cells by entropy (number of possible options)
+3. Collapses one cell
+4. Propagates constraints to all neighbors
+5. Redraws affected cells
+
+For an 80×80 grid:
+- **Total cells:** 6,400
+- **Worst-case evaluations per frame:** ~6,400 cells × 4 neighbors = ~25,600 constraint checks
+- **Total frames needed:** Up to 6,400 (one per cell)
+
+<Warning>
+Generating an 80×80 grid can take several minutes and may cause browser lag. Start with smaller sizes for testing.
+</Warning>
+
+## Canvas sizing
+
+The canvas automatically sizes to fit your browser window:
+
+```javascript sketch.js:17-19
+size = window.innerWidth < window.innerHeight ? window.innerWidth : window.innerHeight;
+size -= 15;
+createCanvas(size, size);
+```
+
+This logic:
+1. Selects the smaller dimension (width or height) to ensure the canvas fits
+2. Subtracts 15 pixels for padding
+3. Creates a square canvas
+
+### Cell dimensions
+
+Each cell's width and height are calculated by dividing the canvas size by the grid dimension:
+
+```javascript sketch.js:58-59
+w = width / DIM;
+h = height / DIM;
+```
+
+For example:
+- Canvas size: 800×800 pixels
+- Grid size: 20×20
+- Cell size: 800÷20 = 40×40 pixels per cell
+
+<Tip>
+Smaller grid sizes result in larger, more visible tiles. Larger grid sizes create more intricate patterns but with smaller individual tiles.
+</Tip>
+
+## Performance considerations
+
+### Generation speed factors
+
+Generation speed depends on multiple factors:
+
+1. **Grid size** - Larger grids require more iterations
+2. **Tile count** - More tiles (including rotations) increase computation per cell
+3. **Constraint complexity** - Incompatible edge constraints cause more restarts
+4. **Browser performance** - Hardware and browser engine affect speed
+
+### Performance benchmarks
+
+| Grid Size | Cells | Typical Generation Time | Use Case |
+|-----------|-------|------------------------|----------|
+| 5×5 | 25 | < 1 second | Testing new tiles |
+| 10×10 | 100 | 1-3 seconds | Quick generation |
+| 20×20 | 400 | 5-15 seconds | Balanced output |
+| 40×40 | 1,600 | 30-90 seconds | Detailed patterns |
+| 80×80 | 6,400 | 2-10 minutes | Maximum detail |
+
+<Note>
+These times assume the default circuit tileset. Custom tilesets with complex constraints may be slower.
+</Note>
+
+### Optimizing for speed
+
+<Steps>
+  <Step title="Reduce tile rotations">
+    Set lower rotation values for tiles that work with fewer orientations:
+
+    ```javascript
+    // Instead of generating 3 rotations (4 total tiles)
+    tiles.push(new Tile(tileImages[6], ["BBB", "BCB", "BBB", "BCB"], 1));
+    // Use 1 rotation (2 total tiles) when tile has 180° symmetry
+    ```
+
+    This reduces the total tile count, speeding up constraint checking.
+  </Step>
+
+  <Step title="Simplify edge constraints">
+    Use simpler edge patterns that create fewer conflicts:
+
+    ```javascript
+    // Simple pattern - faster
+    ["BBB", "BBB", "BBB", "BBB"]
+
+    // Complex pattern - may cause more restarts
+    ["ADB", "BCD", "DBA", "CAA"]
+    ```
+  </Step>
+
+  <Step title="Optimize for smaller grids">
+    When developing and testing, use smaller grids:
+
+    ```javascript
+    var DIM = parseInt(prompt("Enter board Size:")) || 8;  // Default to 8×8
+    if(DIM > 50)  // Lower maximum for faster testing
+      DIM = 50;
+    ```
+  </Step>
+</Steps>
+
+## Recommendations by use case
+
+### Quick testing and development
+
+```javascript
+var DIM = 10;  // Fixed 10×10 grid
+```
+
+**Advantages:**
+- Fast generation (1-3 seconds)
+- Quick iteration on tile designs
+- Easy to spot edge constraint issues
+
+**Best for:** Testing new tiles, debugging edge constraints, rapid prototyping
+
+### Balanced generation
+
+```javascript
+var DIM = parseInt(prompt("Enter board Size:")) || 20;
+if(DIM > 40)
+  DIM = 40;
+```
+
+**Advantages:**
+- Reasonable generation time (5-30 seconds)
+- Sufficient detail for most use cases
+- Good balance of pattern complexity and performance
+
+**Best for:** General use, demonstrations, final outputs for small displays
+
+### High-detail output
+
+```javascript
+var DIM = parseInt(prompt("Enter board Size:")) || 40;
+if(DIM > 80)
+  DIM = 80;
+```
+
+**Advantages:**
+- Maximum pattern detail
+- Suitable for large displays or print
+- Shows full potential of your tileset
+
+**Disadvantages:**
+- Slow generation (minutes)
+- May cause browser lag
+- Requires patient testing
+
+**Best for:** Final high-resolution outputs, showcasing complex patterns
+
+### Export and rendering
+
+```javascript
+var DIM = 50;  // Fixed 50×50 for exports
+if(DIM > 80)
+  DIM = 80;
+```
+
+**Advantages:**
+- Consistent output size for batch generation
+- Predictable rendering time
+- Optimal balance for most displays
+
+**Best for:** Automated generation, batch exports, consistent output requirements
+
+## Monitoring generation progress
+
+The generator displays the number of remaining options in each uncollapsed cell:
+
+```javascript sketch.js:184-198
+textAlign(CENTER, CENTER);
+textSize((size / DIM) / 2);
+for (let i = 0; i < DIM; i++) {
+  for (let j = 0; j < DIM; j++) {
+    if (!grid[i + j * DIM].collapsed) {
+      fill(27);
+      rect(i * w, j * h, w, h);
+      fill(0);
+      if(grid[i + j * DIM].options.length < tiles.length) {
+        fill(255);
+      }
+      text(grid[i + j * DIM].options.length, (i * w) + (w / 2), (j * h) + (h / 2));
+    }
+  }
+}
+```
+
+Watch these numbers to understand generation progress:
+- **Higher numbers** (white text): Cell has many valid tile options
+- **Lower numbers**: Cell is more constrained
+- **Generation restarts**: Indicates constraint conflicts (see sketch.js:111)
+
+<Tip>
+If you see frequent restarts with larger grids, try reducing the grid size or simplifying your tile constraints. The algorithm may be creating unsolvable constraint scenarios.
+</Tip>
+
+## Canvas size customization
+
+If you need to adjust the canvas size independently of the window:
+
+```javascript
+// Fixed canvas size
+let size = 600;  // Always 600×600 pixels
+createCanvas(size, size);
+
+// Or maintain the responsive approach with custom padding
+size = window.innerWidth < window.innerHeight ? window.innerWidth : window.innerHeight;
+size -= 50;  // Increase padding to 50px
+createCanvas(size, size);
+```
+
+This affects cell size but not generation speed, since cell size is purely visual.

@@ -1,0 +1,216 @@
+---
+title: Customizing tiles
+description: Learn how to add new tiles and define edge constraints for the Wave Function Collapse algorithm
+---
+
+You can extend the Wave Function Collapse generator by adding your own custom tiles. This guide walks you through the process of creating and configuring new tiles with proper edge constraints.
+
+## Understanding the tile system
+
+The generator uses a constraint-based system where tiles connect based on edge compatibility. Each tile has four edges (top, right, bottom, left), and tiles can only be placed next to each other if their adjacent edges match.
+
+### Edge array format
+
+Edges are defined as a four-element array of strings:
+
+```javascript
+["TOP", "RIGHT", "BOTTOM", "LEFT"]
+```
+
+The edge comparison algorithm checks if one edge string is the reverse of its neighbor. For example, "ABB" matches with "BBA" because they are reverses of each other (see `compairEdges()` in tile.js:8).
+
+<Note>
+Edge strings are case-sensitive and can be any length, but typically use 3 characters for clarity.
+</Note>
+
+## Adding new tile images
+
+<Steps>
+  <Step title="Prepare your tile image">
+    Create a square PNG image for your new tile. The image should be designed to tile seamlessly with other tiles based on your edge constraints.
+  </Step>
+
+  <Step title="Add the image to the circuit folder">
+    Place your image in the `circuit/` folder with a numbered filename (e.g., `13.png`). The number should be the next available index in sequence.
+
+    The preload function loads images sequentially:
+
+    ```javascript sketch.js:9-14
+    function preload() {
+      let path = 'circuit';
+      for (let i = 0; i < 13; i++) {
+        tileImages[i] = loadImage(path + '/' + i + '.png');
+      }
+    }
+    ```
+
+    Update the loop limit to include your new tile (e.g., change `i < 13` to `i < 14`).
+  </Step>
+
+  <Step title="Initialize the tile in setup()">
+    Add a new tile initialization in the `setup()` function using the pattern:
+
+    ```javascript
+    tiles.push(new Tile(tileImages[index], [edges], rotations));
+    ```
+  </Step>
+</Steps>
+
+## Defining tile constraints
+
+When you add a new tile, you need to specify three parameters:
+
+### 1. Image reference
+
+Reference the loaded image from the `tileImages` array:
+
+```javascript
+tileImages[13]  // For 13.png
+```
+
+### 2. Edge constraints
+
+Define the four edge strings that describe how this tile connects to others:
+
+```javascript
+["BCB", "BCB", "BBB", "BBB"]  // [top, right, bottom, left]
+```
+
+Here are examples from the existing tileset (sketch.js:22-34):
+
+```javascript
+// Blank tile - only connects to itself
+tiles.push(new Tile(tileImages[0], ["AAA", "AAA", "AAA", "AAA"], 0));
+
+// Uniform background - connects to similar tiles
+tiles.push(new Tile(tileImages[1], ["BBB", "BBB", "BBB", "BBB"], 0));
+
+// Line with one connection - generates 3 rotations
+tiles.push(new Tile(tileImages[2], ["BBB", "BCB", "BBB", "BBB"], 3));
+
+// Cross tile with two connections - only 1 rotation needed
+tiles.push(new Tile(tileImages[6], ["BBB", "BCB", "BBB", "BCB"], 1));
+
+// Corner tile - generates 3 rotations for all corners
+tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));
+```
+
+<Tip>
+Use consistent character codes across your tileset:
+- `A` typically represents empty/blank areas
+- `B` represents standard connectable areas
+- `C` represents circuit/path connections
+- `D` represents special connectors
+</Tip>
+
+### 3. Rotation parameter
+
+The rotation parameter determines how many rotations the algorithm should generate:
+
+- `0` = No rotation (tile is rotationally symmetric or should not be rotated)
+- `1` = Generate 1 additional rotation (90°) - use for tiles with 180° symmetry
+- `2` = Generate 2 additional rotations (90° and 180°)
+- `3` = Generate 3 additional rotations (90°, 180°, 270°) - use for asymmetric tiles
+
+<Warning>
+The rotation system automatically generates rotated versions of your tile. If you set rotation to `3`, you'll get 4 total tiles (original + 3 rotations). Make sure your edge array accounts for how edges shift during rotation.
+</Warning>
+
+The rotation logic is handled automatically by the `Tile.rotate()` method (tile.js:51-69), which:
+1. Rotates the image 90° clockwise
+2. Shifts the edges array accordingly
+
+## Testing your new tile
+
+<Steps>
+  <Step title="Add the tile definition">
+    Insert your new tile configuration in the `setup()` function:
+
+    ```javascript
+    tiles.push(new Tile(tileImages[13], ["BBB", "BDB", "BCB", "BBB"], 3));
+    ```
+  </Step>
+
+  <Step title="Run the generator">
+    Open `index.html` in your browser. Enter a small grid size (like 10) for faster testing.
+  </Step>
+
+  <Step title="Verify edge compatibility">
+    Watch for generation failures (where the algorithm restarts). Frequent restarts indicate edge constraint conflicts.
+
+    Check the browser console for the total number of tiles:
+
+    ```javascript
+    console.log(tiles.length);  // sketch.js:44
+    ```
+
+    This helps verify your tile was loaded and rotations were generated correctly.
+  </Step>
+
+  <Step title="Adjust constraints">
+    If your tile doesn't appear or causes frequent restarts, review your edge strings:
+    - Ensure edges match with the reverse of connecting tiles
+    - Verify the rotation parameter is appropriate
+    - Check that character codes are consistent with your tileset
+  </Step>
+</Steps>
+
+## Common edge compatibility issues
+
+<Warning>
+Edge mismatches are the most common cause of generation failures. The algorithm will restart (`startOver()` at sketch.js:111) when it encounters an impossible constraint.
+</Warning>
+
+### Issue: Tile never appears
+
+**Cause:** Edge strings don't match any other tiles in the set.
+
+**Solution:** Review the edge strings of tiles you want to connect with. Use matching character patterns:
+
+```javascript
+// These tiles can connect on their right/left edges
+tiles.push(new Tile(tileImages[5], ["ABB", "BBB", "BBB", "BBA"], 3));
+tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));
+// "BBB" (right edge of tile 5) matches reverse of "BBB" (left edge of tile 4)
+```
+
+### Issue: Generation restarts frequently
+
+**Cause:** Too many tiles with incompatible edges create unsolvable constraints.
+
+**Solution:** Ensure there are enough "bridge" tiles that can connect different edge types. Add tiles with mixed edge patterns:
+
+```javascript
+// Bridge tile connecting B and C edge types
+tiles.push(new Tile(tileImages[X], ["BBB", "BCB", "BBB", "BBB"], 3));
+```
+
+### Issue: Rotated tiles don't connect properly
+
+**Cause:** Edge array order doesn't account for rotation.
+
+**Solution:** Remember that edges rotate with the tile. When defining edges for a tile that will be rotated, visualize how each edge position shifts:
+
+```javascript
+// Original: ["TOP", "RIGHT", "BOTTOM", "LEFT"]
+// After 90° CW rotation: ["LEFT", "TOP", "RIGHT", "BOTTOM"]
+```
+
+The rotation logic automatically handles this shift (tile.js:62-66), so define edges for the original orientation only.
+
+## Advanced: Creating tile families
+
+For cohesive designs, create families of tiles that share edge patterns:
+
+```javascript
+// Family 1: Circuit paths (using C)
+tiles.push(new Tile(tileImages[2], ["BBB", "BCB", "BBB", "BBB"], 3));  // Straight
+tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));  // Corner
+tiles.push(new Tile(tileImages[6], ["BBB", "BCB", "BBB", "BCB"], 1));  // Cross
+
+// Family 2: Special connectors (using D)
+tiles.push(new Tile(tileImages[3], ["BBB", "BDB", "BBB", "BDB"], 1));
+tiles.push(new Tile(tileImages[7], ["BDB", "BCB", "BDB", "BCB"], 1));
+```
+
+This approach ensures tiles within a family can connect to each other while maintaining distinct visual styles.

@@ -1,0 +1,214 @@
+---
+title: Tile system
+description: Understand how tiles are structured with edge constraints, how they rotate to generate variations, and how they determine compatibility with neighboring tiles
+---
+
+Tiles are the fundamental building blocks of the Wave Function Collapse algorithm. Each tile represents a visual pattern with constraints that define which other tiles can appear adjacent to it.
+
+## Tile class structure
+
+The `Tile` class stores an image, edge definitions, and compatibility information for each cardinal direction:
+
+```javascript tile.js
+class Tile {
+    constructor(img, edges, r) {
+        this.img = img;
+        this.edges = edges;
+
+        this.up = [];
+        this.right = [];
+        this.down = [];
+        this.left = [];
+        this.r = r;
+    }
+}
+```
+
+### Properties
+
+- **`img`** - The visual representation of the tile (loaded image)
+- **`edges`** - Array of four strings defining the tile's edges: `[up, right, down, left]`
+- **`up`, `right`, `down`, `left`** - Arrays storing indices of compatible tiles for each direction
+- **`r`** - Number of rotations to generate from this base tile
+
+## Edge strings and constraints
+
+Edge strings encode the pattern at each side of a tile. These strings determine which tiles can connect to each other. Two tiles can be adjacent only if their touching edges are compatible.
+
+### Creating tiles with edge definitions
+
+During setup, base tiles are created with their edge patterns defined:
+
+```javascript sketch.js
+tiles.push(new Tile(tileImages[0], ["AAA", "AAA", "AAA", "AAA"], 0));
+tiles.push(new Tile(tileImages[1], ["BBB", "BBB", "BBB", "BBB"], 0));
+tiles.push(new Tile(tileImages[2], ["BBB", "BCB", "BBB", "BBB"], 3));
+tiles.push(new Tile(tileImages[3], ["BBB", "BDB", "BBB", "BDB"], 1));
+tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));
+tiles.push(new Tile(tileImages[5], ["ABB", "BBB", "BBB", "BBA"], 3));
+tiles.push(new Tile(tileImages[6], ["BBB", "BCB", "BBB", "BCB"], 1));
+tiles.push(new Tile(tileImages[7], ["BDB", "BCB", "BDB", "BCB"], 1));
+tiles.push(new Tile(tileImages[8], ["BDB", "BBB", "BCB", "BBB"], 3));
+tiles.push(new Tile(tileImages[9], ["BCB", "BCB", "BBB", "BCB"], 3));
+tiles.push(new Tile(tileImages[10], ["BCB", "BCB", "BCB", "BCB"], 1));
+tiles.push(new Tile(tileImages[11], ["BCB", "BCB", "BBB", "BBB"], 3));
+tiles.push(new Tile(tileImages[12], ["BBB", "BCB", "BBB", "BCB"], 1));
+```
+
+<Note>
+  Edge strings use repeated characters to represent different connection types. For example, `"AAA"` might represent a blank edge, `"BBB"` a circuit path, `"BCB"` a connection point, and `"BDB"` a different connector style.
+</Note>
+
+### How edge strings work
+
+Consider a tile with edges `["ABB", "BCB", "BBA", "AAA"]`:
+
+- **Up edge**: `"ABB"`
+- **Right edge**: `"BCB"`
+- **Down edge**: `"BBA"`
+- **Left edge**: `"AAA"`
+
+For two tiles to connect horizontally, the right edge of the left tile must match the reversed left edge of the right tile.
+
+## Rotation system
+
+To maximize tile variety from a limited set of base images, the implementation generates rotated versions of each tile:
+
+```javascript sketch.js
+let len = tiles.length;
+
+for (let i = 0; i < len; i++) {
+  for (let j = 1; j < tiles[i].r + 1; j++) {
+    tiles.push(tiles[i].rotate(j));
+  }
+}
+```
+
+This loop creates rotated variations based on each tile's `r` property. A tile with `r = 3` generates three additional rotations (90°, 180°, 270°).
+
+### The rotate method
+
+The `rotate()` method creates a new tile with both the image and edges rotated:
+
+```javascript tile.js
+rotate(num) {
+    const w = this.img.width;
+    const h = this.img.height;
+
+    const newImg = createGraphics(w, h);
+    newImg.imageMode(CENTER);
+    newImg.translate(w/2,h/2);
+    newImg.rotate(HALF_PI * num);
+    newImg.image(this.img, 0, 0);
+
+    const newEdges = [];
+    let len = this.edges.length;
+    for (let i=0;i<len;i++) {
+        newEdges[i] = this.edges[(i - num + len) % len];
+    }
+
+    return new Tile(newImg, newEdges);
+}
+```
+
+<Accordion title="How edge rotation works">
+  When rotating a tile, the edges shift positions. A 90° clockwise rotation (`num = 1`) moves:
+  - Up edge → Right edge
+  - Right edge → Down edge
+  - Down edge → Left edge
+  - Left edge → Up edge
+
+  The formula `(i - num + len) % len` handles this circular shift, ensuring edges align correctly with the rotated image.
+</Accordion>
+
+## Analyzing tile compatibility
+
+After all tiles (including rotations) are created, each tile analyzes which other tiles can appear adjacent to it:
+
+```javascript sketch.js
+for (let i = 0; i < tiles.length; i++) {
+  const tile = tiles[i];
+  tile.analyze(tiles);
+}
+```
+
+### The analyze method
+
+The `analyze()` method populates the compatibility arrays by checking every tile against every other tile:
+
+```javascript tile.js
+analyze(tiles) {
+    for(let i =0;i<tiles.length;i++) {
+        const tile = tiles[i];
+        //* connections for up
+        if(compairEdges(tile.edges[2], this.edges[0])) {
+            this.up.push(i);
+        }
+
+        //* connections for right
+        if(compairEdges(tile.edges[3], this.edges[1])) {
+            this.right.push(i);
+        }
+
+        //* connections for down
+        if(compairEdges(tile.edges[0], this.edges[2])) {
+            this.down.push(i);
+        }
+
+        //* connections for left
+        if(compairEdges(tile.edges[1], this.edges[3])) {
+            this.left.push(i);
+        }
+    }
+}
+```
+
+For each direction, the method checks if the opposite edge of a neighboring tile is compatible. For example, when checking tiles that can appear above (`this.up`), it compares the bottom edge of the other tile (`tile.edges[2]`) with the top edge of this tile (`this.edges[0]`).
+
+<Warning>
+  The `analyze()` method must be called **after** all tile rotations are generated. Otherwise, rotated tiles won't be included in the compatibility checks.
+</Warning>
+
+## Edge compatibility checking
+
+Two edges are compatible if one is the reverse of the other:
+
+```javascript tile.js
+function rvrse(b) {
+    let arr = b.split('');
+    arr = arr.reverse();
+    arr = arr.join('');
+    return arr;
+}
+
+function compairEdges(a,b) {
+    return a == rvrse(b);
+}
+```
+
+### Why reverse edges?
+
+When two tiles meet, their edges face each other in opposite directions. Reversing one edge ensures the patterns align correctly:
+
+- Tile A has right edge `"ABC"`
+- Tile B has left edge `"CBA"`
+- `compairEdges("ABC", "CBA")` returns `true` because `"ABC" == reverse("CBA")`
+
+<Tip>
+  You can think of edge strings as connectors where the characters must fit together like puzzle pieces. The reverse check ensures the patterns mesh correctly when tiles are placed side by side.
+</Tip>
+
+## Tile compatibility during generation
+
+During the Wave Function Collapse process, the algorithm references each tile's compatibility arrays to determine which tiles can appear in neighboring cells. For example, when checking what can appear to the right of a cell:
+
+```javascript sketch.js
+let validOptions = [];
+for (let option of right.options) {
+  let valid = tiles[option].left;
+  validOptions = validOptions.concat(valid);
+}
+checkValid(options, validOptions)
+```
+
+This ensures that only tiles with compatible left edges are considered for placement.

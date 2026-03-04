@@ -1,0 +1,142 @@
+---
+title: Tile class
+description: Represents a tile with its image, edge constraints, and valid neighbor connections
+---
+
+The `Tile` class is the core building block of the Wave Function Collapse algorithm. Each tile stores an image, edge patterns for constraint matching, and arrays of compatible neighboring tiles in all four directions.
+
+## Constructor
+
+Creates a new tile with the specified image, edge patterns, and rotation count.
+
+```javascript
+new Tile(img, edges, r)
+```
+
+<ParamField path="img" type="p5.Image">
+  The image representing this tile, loaded via `loadImage()` or created with `createGraphics()`
+</ParamField>
+
+<ParamField path="edges" type="string[]">
+  Array of 4 edge pattern strings in order: `[up, right, down, left]`. Each string describes the edge pattern for constraint matching (e.g., `"AAA"`, `"BBB"`, `"BCB"`)
+</ParamField>
+
+<ParamField path="r" type="number">
+  Number of 90-degree rotations to generate for this tile. For example, `r: 3` creates 3 additional rotated versions
+</ParamField>
+
+### Example
+
+```javascript
+// Create base tiles with edge patterns
+tiles.push(new Tile(tileImages[0], ["AAA", "AAA", "AAA", "AAA"], 0));
+tiles.push(new Tile(tileImages[1], ["BBB", "BBB", "BBB", "BBB"], 0));
+tiles.push(new Tile(tileImages[2], ["BBB", "BCB", "BBB", "BBB"], 3));
+tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));
+
+// Generate rotated versions
+let len = tiles.length;
+for (let i = 0; i < len; i++) {
+  for (let j = 1; j < tiles[i].r + 1; j++) {
+    tiles.push(tiles[i].rotate(j));
+  }
+}
+```
+
+## Properties
+
+<ResponseField name="img" type="p5.Image">
+  The tile's visual representation
+</ResponseField>
+
+<ResponseField name="edges" type="string[]">
+  Array of 4 edge patterns: `[up, right, down, left]`
+</ResponseField>
+
+<ResponseField name="up" type="number[]">
+  Array of tile indices that can be placed above this tile. Populated by `analyze()`
+</ResponseField>
+
+<ResponseField name="right" type="number[]">
+  Array of tile indices that can be placed to the right of this tile. Populated by `analyze()`
+</ResponseField>
+
+<ResponseField name="down" type="number[]">
+  Array of tile indices that can be placed below this tile. Populated by `analyze()`
+</ResponseField>
+
+<ResponseField name="left" type="number[]">
+  Array of tile indices that can be placed to the left of this tile. Populated by `analyze()`
+</ResponseField>
+
+<ResponseField name="r" type="number">
+  Number of rotations configured for this tile
+</ResponseField>
+
+## Methods
+
+### analyze()
+
+Analyzes all tiles in the tileset to determine which tiles can be valid neighbors in each direction. This method populates the `up`, `right`, `down`, and `left` arrays with indices of compatible tiles.
+
+```javascript
+tile.analyze(tiles)
+```
+
+<ParamField path="tiles" type="Tile[]">
+  The complete array of all tiles in the tileset, including rotated versions
+</ParamField>
+
+The method compares edge patterns using `compairEdges()` to find matches:
+- For **up** neighbors: the candidate's **down** edge must match this tile's **up** edge
+- For **right** neighbors: the candidate's **left** edge must match this tile's **right** edge  
+- For **down** neighbors: the candidate's **up** edge must match this tile's **down** edge
+- For **left** neighbors: the candidate's **right** edge must match this tile's **left** edge
+
+#### Example
+
+```javascript
+// After creating all tiles and rotations, analyze compatibility
+for (let i = 0; i < tiles.length; i++) {
+  const tile = tiles[i];
+  tile.analyze(tiles);
+}
+
+// Now each tile knows its valid neighbors
+// tiles[0].up contains indices of all tiles that can be placed above tiles[0]
+```
+
+### rotate()
+
+Creates a new rotated version of this tile by rotating both the image and edge patterns.
+
+```javascript
+tile.rotate(num)
+```
+
+<ParamField path="num" type="number">
+  Number of 90-degree clockwise rotations to apply (1 = 90°, 2 = 180°, 3 = 270°)
+</ParamField>
+
+<ResponseField name="return" type="Tile">
+  A new `Tile` instance with rotated image and reordered edge patterns
+</ResponseField>
+
+The rotation logic:
+1. Creates a new graphics buffer matching the original image dimensions
+2. Rotates the image by `HALF_PI * num` radians (90° × num)
+3. Reorders the edge array using: `newEdges[i] = edges[(i - num + len) % len]`
+4. Returns a new `Tile` with the rotated image and edges (note: `r` is not set on rotated tiles)
+
+#### Example
+
+```javascript
+const baseTile = new Tile(tileImages[2], ["BBB", "BCB", "BBB", "BBB"], 3);
+
+// Create rotated versions
+const rotated90 = baseTile.rotate(1);  // 90° clockwise
+const rotated180 = baseTile.rotate(2); // 180°
+const rotated270 = baseTile.rotate(3); // 270°
+
+// Edge pattern for rotated90 would be: ["BBB", "BBB", "BCB", "BBB"]
+```

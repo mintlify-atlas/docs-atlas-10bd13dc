@@ -1,0 +1,206 @@
+---
+title: Entropy
+description: Learn how entropy guides the Wave Function Collapse algorithm by measuring uncertainty and determining which cells to collapse first
+---
+
+Entropy is the measure of uncertainty in a system. In the Wave Function Collapse algorithm, entropy represents the number of possible tile options remaining for each cell.
+
+## What is entropy in WFC?
+
+In the context of Wave Function Collapse, a cell's entropy is simply the count of valid tiles that could occupy that cell. High entropy means many possibilities remain, while low entropy indicates the cell is highly constrained.
+
+### Entropy values
+
+- **Maximum entropy** - A cell with all tiles still possible (equals total number of tiles)
+- **Low entropy** - A cell with few remaining options due to neighbor constraints
+- **Collapsed state** - A cell with exactly one option (entropy = 1)
+- **Contradiction** - A cell with zero options (entropy = 0, requires restart)
+
+<Note>
+  The term "entropy" comes from physics and information theory, where it describes disorder or uncertainty. The WFC algorithm "collapses" this uncertainty by choosing specific tiles, similar to how quantum mechanics describes wave function collapse.
+</Note>
+
+## Cell initialization
+
+When the grid is initialized, every cell starts with maximum entropy:
+
+```javascript cell.js
+class Cell {
+  constructor(value) {
+    this.collapsed = false;
+
+    if (value instanceof Array) {
+      this.options = value;
+    } else {
+      this.options = [];
+      for (let i = 0; i < value; i++) {
+        this.options[i] = i;
+      }
+    }
+  }
+}
+```
+
+```javascript sketch.js
+function startOver() {
+  for (let i = 0; i < DIM * DIM; i++) {
+    grid[i] = new Cell(tiles.length);
+  }
+  w = width / DIM;
+  h = height / DIM;
+}
+```
+
+Each cell receives all tile indices as possible options, giving it an entropy equal to the total number of available tiles.
+
+## Entropy-based cell selection
+
+The algorithm always selects the cell with the **lowest entropy** (fewest remaining options) to collapse next. This strategy minimizes the risk of contradictions and produces more coherent results.
+
+```javascript sketch.js
+// Pick cell with least entropy
+var gridCopy = grid.slice();
+gridCopy = gridCopy.filter(a => !a.collapsed);
+
+if (gridCopy.length == 0) {
+  noLoop();
+  return;
+}
+
+gridCopy.sort((a, b) => {
+  return a.options.length - b.options.length
+})
+
+let len = gridCopy[0].options.length;
+let stopIndex = 0;
+
+for (let i = 0; i < gridCopy.length; i++) {
+  if (gridCopy[i].options.length > len) {
+    stopIndex = i;
+    break;
+  }
+}
+
+stopIndex && gridCopy.splice(stopIndex);
+const cell = random(gridCopy);
+```
+
+<Steps>
+  <Step title="Filter uncollapsed cells">
+    Only cells that haven't been decided yet are candidates for collapse.
+  </Step>
+
+  <Step title="Sort by entropy">
+    Cells are sorted by their `options.length`, placing lowest entropy cells first.
+  </Step>
+
+  <Step title="Isolate minimum entropy cells">
+    The code finds where the entropy increases beyond the minimum and removes all higher-entropy cells from consideration.
+  </Step>
+
+  <Step title="Random selection among equals">
+    Among cells with equal lowest entropy, one is randomly chosen. This introduces variation while maintaining the constraint-based approach.
+  </Step>
+</Steps>
+
+<Accordion title="Why choose the lowest entropy cell?">
+  Selecting low-entropy cells first is a heuristic that reduces the chance of creating contradictions later. When a cell has few options, it's highly constrained by its neighbors. Collapsing it early locks in a choice that must work with existing constraints.
+
+  If you collapse high-entropy cells first (many options), you might make choices that later create impossible situations for low-entropy cells.
+</Accordion>
+
+## Visual entropy representation
+
+The implementation displays entropy values directly on the grid, giving real-time feedback during generation:
+
+```javascript sketch.js
+for (let i = 0; i < DIM; i++) {
+  for (let j = 0; j < DIM; j++) {
+    if (!grid[i + j * DIM].collapsed) {
+      fill(27);
+      rect(i * w, j * h, w, h);
+      fill(0);
+      if(grid[i + j * DIM].options.length < tiles.length) {
+        fill(255);
+      }
+      text(grid[i + j * DIM].options.length, (i * w) + (w / 2), (j * h) + (h / 2));
+    }
+  }
+}
+```
+
+### Display logic
+
+- **Uncollapsed cells** show their entropy as a number
+- **Black text** indicates maximum entropy (all options available)
+- **White text** indicates reduced entropy (some options eliminated by constraints)
+- **No number** means the cell has collapsed to a single tile
+
+<Tip>
+  Watching the entropy numbers change as the algorithm runs helps you understand how constraints propagate. You'll see numbers decrease in waves radiating from each collapsed cell.
+</Tip>
+
+## How entropy decreases
+
+As the algorithm progresses, entropy naturally decreases through constraint propagation:
+
+### Initial state
+
+All cells start with maximum entropy (e.g., 30 if there are 30 total tiles).
+
+### After first collapse
+
+When the first cell collapses, its four neighbors immediately have their options reduced. Only tiles compatible with the collapsed cell's edges remain valid.
+
+### Cascading constraints
+
+As more cells collapse, the constraints accumulate. A cell might need to satisfy compatibility requirements from up to four different neighbors simultaneously.
+
+```javascript sketch.js
+let options = new Array(tiles.length).fill(0).map((x, i) => i);
+
+//* look up
+if (j > 0) {
+  let up = grid[i + (j - 1) * DIM];
+  let validOptions = [];
+  for (let option of up.options) {
+    let valid = tiles[option].down;
+    validOptions = validOptions.concat(valid);
+  }
+  checkValid(options, validOptions);
+}
+
+// ... similar checks for right, down, left
+```
+
+Each neighbor check removes incompatible options, progressively reducing entropy.
+
+<Warning>
+  If constraint propagation reduces a cell's entropy to zero (no valid options remain), the algorithm has reached a contradiction and must restart. This happens when choices made earlier have created an impossible situation.
+</Warning>
+
+## Entropy and algorithm performance
+
+The relationship between entropy and performance:
+
+- **Lower entropy cells** are faster to collapse (fewer options to choose from)
+- **Higher entropy cells** early in generation are more flexible and less likely to cause contradictions
+- **Grid size affects** overall entropy - larger grids have more opportunities for constraints to accumulate
+
+### Why contradictions occur
+
+Contradictions happen when random choices early in generation create situations where later cells have no valid options. The entropy-based selection strategy minimizes but doesn't eliminate this possibility:
+
+```javascript sketch.js
+const pick = random(cell.options);
+if (pick === undefined) {
+  startOver()
+  return;
+}
+```
+
+When `pick` is `undefined`, it means the cell's `options` array was empty - a contradiction that requires restarting.
+
+<Tip>
+  Some WFC implementations use backtracking to undo recent decisions instead of restarting completely. This project uses the simpler restart approach, which works well for small to medium grid sizes.
+</Tip>

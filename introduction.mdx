@@ -1,0 +1,253 @@
+---
+title: Introduction
+description: Learn about Wave Function Collapse and how this implementation creates mesmerizing procedural patterns using constraint propagation
+---
+
+## What is Wave Function Collapse?
+
+Wave Function Collapse (WFC) is a procedural generation algorithm that creates patterns by observing local constraints between tiles. Inspired by quantum mechanics, the algorithm "collapses" possibilities for each cell based on what tiles can validly exist next to each other.
+
+This implementation brings WFC to life with a visual, interactive approach using p5.js and circuit-themed tiles.
+
+<Tip>
+Try the live demo at [ghostmaysam.ir/wfc](http://ghostmaysam.ir/wfc) to see the algorithm in action.
+</Tip>
+
+## How it works
+
+The algorithm follows a simple but powerful process:
+
+<Steps>
+  <Step title="Initialize the grid">
+    Every cell starts with all possible tile options available.
+  </Step>
+  
+  <Step title="Find lowest entropy">
+    Select the cell with the fewest possible options (lowest entropy). If multiple cells have the same entropy, one is chosen randomly.
+  </Step>
+  
+  <Step title="Collapse the cell">
+    Randomly choose one tile from the available options for that cell.
+  </Step>
+  
+  <Step title="Propagate constraints">
+    Update all neighboring cells by removing incompatible tile options based on edge matching rules.
+  </Step>
+  
+  <Step title="Repeat">
+    Continue until all cells are collapsed or a contradiction occurs (triggering a restart).
+  </Step>
+</Steps>
+
+## Visual implementation with p5.js
+
+This project uses [p5.js](https://p5js.org/) to create an interactive canvas that visualizes the algorithm in real-time. You can watch as entropy numbers decrease and patterns emerge:
+
+```javascript sketch.js
+function draw() {
+  // Pick cell with least entropy
+  var gridCopy = grid.slice();
+  gridCopy = gridCopy.filter(a => !a.collapsed);
+
+  if (gridCopy.length == 0) {
+    noLoop();
+    return;
+  }
+
+  gridCopy.sort((a, b) => {
+    return a.options.length - b.options.length
+  })
+
+  const cell = random(gridCopy);
+  cell.collapsed = true;
+}
+```
+
+The canvas displays:
+- **Entropy numbers** on uncollapsed cells showing remaining possibilities
+- **Collapsed tiles** rendering circuit patterns as they're chosen
+- **Real-time generation** as the algorithm propagates constraints
+
+## Key features
+
+### Configurable grid size
+
+You control the complexity when loading the page:
+
+```javascript sketch.js
+var DIM = parseInt(prompt("Enter board Size:")) || 10;
+if(DIM > 80)
+  DIM = 80;
+```
+
+<Note>
+The grid dimension is capped at 80×80 to maintain performance. Recommended sizes are between 10-40 for optimal viewing.
+</Note>
+
+### Entropy visualization
+
+Watch the algorithm think! Each uncollapsed cell displays its current entropy (number of possible tiles):
+
+```javascript sketch.js
+for (let i = 0; i < DIM; i++) {
+  for (let j = 0; j < DIM; j++) {
+    if (!grid[i + j * DIM].collapsed) {
+      fill(27);
+      rect(i * w, j * h, w, h);
+      fill(0);
+      if(grid[i + j * DIM].options.length < tiles.length) {
+        fill(255);
+      }
+      text(grid[i + j * DIM].options.length, (i * w) + (w / 2), (j * h) + (h / 2));
+    }
+  }
+}
+```
+
+Cells with reduced options turn white, making it easy to see where constraints are actively propagating.
+
+### Automatic tile rotation
+
+The algorithm generates rotated variations of base tiles to maximize pattern variety:
+
+```javascript sketch.js
+let len = tiles.length;
+
+for (let i = 0; i < len; i++) {
+  for (let j = 1; j < tiles[i].r + 1; j++) {
+    tiles.push(tiles[i].rotate(j));
+  }
+}
+```
+
+Each tile defines how many rotations are valid, and the `Tile` class handles the image transformation:
+
+```javascript tile.js
+rotate(num) {
+  const w = this.img.width;
+  const h = this.img.height;
+
+  const newImg = createGraphics(w, h);
+  newImg.imageMode(CENTER);
+  newImg.translate(w/2,h/2);
+  newImg.rotate(HALF_PI * num);
+  newImg.image(this.img, 0, 0);
+
+  const newEdges = [];
+  let len = this.edges.length;
+  for (let i=0;i<len;i++) {
+    newEdges[i] = this.edges[(i - num + len) % len];
+  }
+
+  return new Tile(newImg, newEdges);
+}
+```
+
+### Circuit-themed tiles
+
+The implementation uses 13 base circuit tile images that create electronic-looking patterns:
+
+```javascript sketch.js
+function preload() {
+  let path = 'circuit';
+  for (let i = 0; i < 13; i++) {
+    tileImages[i] = loadImage(path + '/' + i + '.png');
+  }
+}
+```
+
+Each tile has edge rules defined using three-letter codes (like `"AAA"`, `"BBB"`, `"BCB"`) that determine which tiles can connect:
+
+<CodeGroup>
+```javascript "Solid tiles"
+tiles.push(new Tile(tileImages[0], ["AAA", "AAA", "AAA", "AAA"], 0));
+tiles.push(new Tile(tileImages[1], ["BBB", "BBB", "BBB", "BBB"], 0));
+```
+
+```javascript "Corner pieces"
+tiles.push(new Tile(tileImages[4], ["ABB", "BCB", "BBA", "AAA"], 3));
+tiles.push(new Tile(tileImages[5], ["ABB", "BBB", "BBB", "BBA"], 3));
+```
+
+```javascript "Connectors"
+tiles.push(new Tile(tileImages[6], ["BBB", "BCB", "BBB", "BCB"], 1));
+tiles.push(new Tile(tileImages[10], ["BCB", "BCB", "BCB", "BCB"], 1));
+```
+</CodeGroup>
+
+### Edge matching algorithm
+
+Tiles connect when their edges are compatible. The `compairEdges` function checks if one edge is the reverse of another:
+
+```javascript tile.js
+function rvrse(b) {
+  let arr = b.split('');
+  arr = arr.reverse();
+  arr = arr.join('');
+  return arr;
+}
+
+function compairEdges(a,b) {
+  return a == rvrse(b);
+}
+```
+
+Each tile analyzes all other tiles to build compatibility lists:
+
+```javascript tile.js
+analyze(tiles) {
+  for(let i =0;i<tiles.length;i++) {
+    const tile = tiles[i];
+    //* connections for up
+    if(compairEdges(tile.edges[2], this.edges[0])) {
+      this.up.push(i);
+    }
+
+    //* connections for right
+    if(compairEdges(tile.edges[3], this.edges[1])) {
+      this.right.push(i);
+    }
+
+    //* connections for down
+    if(compairEdges(tile.edges[0], this.edges[2])) {
+      this.down.push(i);
+    }
+
+    //* connections for left
+    if(compairEdges(tile.edges[1], this.edges[3])) {
+      this.left.push(i);
+    }
+  }
+}
+```
+
+<Warning>
+If the algorithm can't find valid tile options for a cell, it triggers a contradiction and automatically restarts the entire generation process.
+</Warning>
+
+## Credits and inspiration
+
+This implementation is based on [The Coding Train's Wave Function Collapse tutorial](https://thecodingtrain.com/challenges/171-wave-function-collapse) by Daniel Shiffman. The original algorithm was developed by Maxim Gumin.
+
+<Accordion title="Additional resources">
+  - [The Coding Train WFC GitHub repository](https://github.com/CodingTrain/Wave-Function-Collapse)
+  - [Original WFC implementation by Maxim Gumin](https://github.com/mxgmn/WaveFunctionCollapse)
+  - [p5.js documentation](https://p5js.org/reference/)
+</Accordion>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get the project running in under 2 minutes
+  </Card>
+  <Card title="Understanding cells" icon="grid" href="/api/cell">
+    Deep dive into how the Cell class manages state
+  </Card>
+  <Card title="Tile system" icon="puzzle-piece" href="/concepts/tiles">
+    Learn how tiles and edges work together
+  </Card>
+  <Card title="Algorithm details" icon="brain" href="/concepts/algorithm">
+    Explore the constraint propagation logic
+  </Card>
+</CardGroup>

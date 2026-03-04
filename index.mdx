@@ -1,97 +1,176 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Wave Function Collapse Documentation"
+description: "Generate beautiful procedural patterns with the Wave Function Collapse algorithm"
+mode: "custom"
 ---
 
-## Setting up
+<div className="relative overflow-hidden bg-gradient-to-br from-[#6D28D9] via-[#8B5CF6] to-[#A78BFA] dark:from-[#1a1d27] dark:via-[#2d1b4e] dark:to-[#1a1d27] py-20">
+  <div className="max-w-6xl mx-auto px-6 lg:px-8">
+    <div className="grid lg:grid-cols-12 gap-8 items-center">
+      <div className="lg:col-span-7">
+        <h1 className="text-5xl lg:text-6xl font-bold text-white dark:text-gray-100 mb-6">
+          Wave Function Collapse
+        </h1>
+        <p className="text-xl text-white/90 dark:text-gray-300 mb-8 max-w-2xl">
+          Generate stunning procedural patterns using constraint-based tile placement. Watch as entropy collapses into beautiful, coherent designs in real-time.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a 
+            href="/quickstart" 
+            className="inline-flex items-center px-6 py-3 rounded-lg bg-white dark:bg-[#8B5CF6] text-[#8B5CF6] dark:text-white font-semibold hover:bg-gray-100 dark:hover:bg-[#A78BFA] transition-colors no-underline"
+          >
+            Get Started
+          </a>
+          <a 
+            href="/concepts/algorithm" 
+            className="inline-flex items-center px-6 py-3 rounded-lg border-2 border-white/30 bg-white/10 backdrop-blur-sm text-white font-semibold hover:bg-white/20 hover:border-white/50 transition-colors no-underline"
+          >
+            Learn the Algorithm
+          </a>
+        </div>
+      </div>
+      <div className="lg:col-span-5 hidden lg:block">
+        <div className="relative">
+          <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent rounded-2xl blur-3xl"></div>
+          <div className="relative bg-[#1a1d27]/50 dark:bg-[#0f1117]/50 backdrop-blur-sm border border-white/10 dark:border-[#27272a] rounded-2xl p-8 text-center">
+            <div className="text-6xl mb-4">🎨</div>
+            <p className="text-white/80 dark:text-gray-400 text-sm">
+              Powered by p5.js
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-Get your documentation site up and running in minutes.
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-semibold text-gray-900 dark:text-white mb-4">
+    Quick Start
+  </h2>
+  <p className="text-gray-600 dark:text-gray-400 mb-8">
+    Get up and running with Wave Function Collapse in minutes
+  </p>
+  
+  <Steps>
+    <Step title="Clone the repository">
+      Download the Wave Function Collapse project to your local machine:
+      
+      ```bash
+      git clone https://github.com/Ghostmaysam1/Wave-Function-Collapse.git
+      cd Wave-Function-Collapse
+      ```
+    </Step>
+    
+    <Step title="Open in your browser">
+      Open `index.html` in your web browser. The project uses p5.js from a CDN, so no build step is required.
+      
+      <Note>
+        You'll be prompted to enter a grid size. Values between 10-40 work best for visualization. The maximum is 80.
+      </Note>
+    </Step>
+    
+    <Step title="Watch the algorithm work">
+      The Wave Function Collapse algorithm will start generating patterns automatically. You'll see:
+      - Numbers showing the entropy (possible tile options) for each cell
+      - Cells collapsing from highest to lowest entropy
+      - The final pattern emerging from the constraint rules
+      
+      <Tip>
+        White numbers indicate cells with reduced possibilities, while black numbers show cells still at maximum entropy.
+      </Tip>
+    </Step>
+  </Steps>
+</div>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-semibold text-gray-900 dark:text-white mb-4">
+    Explore by Topic
+  </h2>
+  <p className="text-gray-600 dark:text-gray-400 mb-8">
+    Dive deep into the concepts and implementation details
+  </p>
+  
+  <CardGroup cols={2}>
     <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
+      title="Algorithm Overview"
+      icon="brain"
+      href="/concepts/algorithm"
+    >
+      Understand how the Wave Function Collapse algorithm works and why it creates coherent patterns
+    </Card>
+    <Card
+      title="Tile System"
+      icon="grip"
+      href="/concepts/tiles"
+    >
+      Learn about tile edges, constraints, and the rotation system
+    </Card>
+    <Card
+      title="Entropy Visualization"
+      icon="chart-line"
+      href="/concepts/entropy"
+    >
+      Discover how entropy drives the pattern generation process
+    </Card>
+    <Card
+      title="Grid Configuration"
+      icon="table-cells"
+      href="/guides/grid-configuration"
+    >
+      Configure grid size and optimize performance for your needs
+    </Card>
+  </CardGroup>
+</div>
 
-## Create beautiful pages
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-semibold text-gray-900 dark:text-white mb-4">
+    API Reference
+  </h2>
+  <p className="text-gray-600 dark:text-gray-400 mb-8">
+    Complete documentation of classes and functions
+  </p>
+  
+  <CardGroup cols={3}>
+    <Card
+      title="Tile Class"
+      icon="cube"
+      href="/api/tile"
+    >
+      Tile edges, rotation, and constraint analysis
+    </Card>
+    <Card
+      title="Cell Class"
+      icon="square"
+      href="/api/cell"
+    >
+      Grid cell state and option management
+    </Card>
+    <Card
+      title="Core Functions"
+      icon="code"
+      href="/api/functions"
+    >
+      Setup, draw loop, and validation functions
+    </Card>
+  </CardGroup>
+</div>
 
-Everything you need to create world-class documentation.
-
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="bg-gradient-to-br from-[#8B5CF6]/10 to-[#6D28D9]/10 dark:from-[#1a1d27] dark:to-[#2d1b4e] border border-[#8B5CF6]/20 dark:border-[#27272a] rounded-2xl p-8 lg:p-12">
+    <div className="max-w-3xl">
+      <h2 className="text-3xl font-semibold text-gray-900 dark:text-white mb-4">
+        Ready to Customize?
+      </h2>
+      <p className="text-gray-600 dark:text-gray-400 mb-8 text-lg">
+        Learn how to create your own tile sets and customize the algorithm for your unique patterns.
+      </p>
+      <a 
+        href="/guides/customizing-tiles" 
+        className="inline-flex items-center px-6 py-3 rounded-lg bg-[#8B5CF6] text-white font-semibold hover:bg-[#A78BFA] transition-colors no-underline"
+      >
+        Customize Tiles
+      </a>
+    </div>
+  </div>
+</div>

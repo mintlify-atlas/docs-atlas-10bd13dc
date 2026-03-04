@@ -1,0 +1,119 @@
+---
+title: Cell class
+description: Represents a grid cell that can contain multiple possible tile options until collapsed
+---
+
+The `Cell` class represents a single position in the WFC grid. Each cell maintains a set of possible tile options and tracks whether it has been collapsed to a single tile choice.
+
+## Constructor
+
+Creates a new cell with either a number of options or a specific array of tile indices.
+
+```javascript
+new Cell(value)
+```
+
+<ParamField path="value" type="number | number[]">
+  Either:
+  - A **number** representing the total count of tiles (creates options `[0, 1, 2, ..., value-1]`)
+  - An **array** of specific tile indices representing the possible options for this cell
+</ParamField>
+
+### Example
+
+```javascript
+// Initialize grid with all tiles as possible options
+for (let i = 0; i < DIM * DIM; i++) {
+  grid[i] = new Cell(tiles.length);
+}
+// Each cell.options = [0, 1, 2, 3, ..., tiles.length-1]
+
+// Create cell with specific constrained options
+const constrainedCell = new Cell([0, 3, 5, 12]);
+// cell.options = [0, 3, 5, 12]
+```
+
+## Properties
+
+<ResponseField name="collapsed" type="boolean" default="false">
+  Indicates whether this cell has been collapsed to a single tile choice. When `true`, the `options` array contains exactly one tile index
+</ResponseField>
+
+<ResponseField name="options" type="number[]">
+  Array of tile indices representing the possible tiles for this cell. Initially contains all tile indices, then gets filtered down by constraint propagation until the cell is collapsed to a single option
+</ResponseField>
+
+## How cells track possible tiles
+
+Cells form the foundation of the constraint propagation system:
+
+1. **Initialization**: Each cell starts with all tiles as possible options
+   ```javascript
+   new Cell(tiles.length) // options: [0, 1, 2, ..., tiles.length-1]
+   ```
+
+2. **Constraint propagation**: As neighboring cells collapse, the `options` array is filtered to maintain only valid tiles
+   ```javascript
+   // Looking at cell above
+   let up = grid[i + (j - 1) * DIM];
+   let validOptions = [];
+   for (let option of up.options) {
+     let valid = tiles[option].down;
+     validOptions = validOptions.concat(valid);
+   }
+   checkValid(options, validOptions);
+   ```
+
+3. **Entropy selection**: Cells with fewer options have lower entropy and are prioritized for collapse
+   ```javascript
+   gridCopy.sort((a, b) => a.options.length - b.options.length);
+   ```
+
+4. **Collapse**: A cell is collapsed by picking one random option and marking it as collapsed
+   ```javascript
+   cell.collapsed = true;
+   const pick = random(cell.options);
+   cell.options = [pick];
+   ```
+
+## Usage in grid creation
+
+The grid is a flat array of cells, indexed by `i + j * DIM` where `i` is the x-coordinate and `j` is the y-coordinate:
+
+```javascript
+function startOver() {
+  // Create grid with all possibilities
+  for (let i = 0; i < DIM * DIM; i++) {
+    grid[i] = new Cell(tiles.length);
+  }
+}
+```
+
+## Usage in constraint propagation
+
+During each frame, uncollapsed cells are updated with new constraint-filtered options:
+
+```javascript
+const nextGrid = [];
+for (let j = 0; j < DIM; j++) {
+  for (let i = 0; i < DIM; i++) {
+    let index = i + j * DIM;
+    if (grid[index].collapsed) {
+      // Keep collapsed cells as-is
+      nextGrid[index] = grid[index];
+    } else {
+      // Start with all tiles possible
+      let options = new Array(tiles.length).fill(0).map((x, i) => i);
+      
+      // Check each neighbor and filter options
+      // (see functions.mdx for full checkValid logic)
+      
+      // Create new cell with filtered options
+      nextGrid[index] = new Cell(options);
+    }
+  }
+}
+grid = nextGrid;
+```
+
+This approach ensures that each cell's possibilities are continuously refined based on its neighbors' constraints until the entire grid is successfully collapsed or a contradiction is detected.

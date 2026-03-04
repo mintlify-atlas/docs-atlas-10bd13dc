@@ -1,0 +1,213 @@
+---
+title: Wave Function Collapse algorithm
+description: Learn how the Wave Function Collapse algorithm generates procedural patterns by iteratively collapsing cells based on entropy and propagating constraints
+---
+
+The Wave Function Collapse (WFC) algorithm is a constraint-based procedural generation technique that creates coherent patterns by iteratively reducing possibilities until the entire grid is resolved.
+
+## How it works
+
+The algorithm follows a continuous cycle of selecting cells, collapsing their state, and propagating constraints to neighboring cells. This process repeats until every cell in the grid has been collapsed to a single tile option.
+
+<Steps>
+  <Step title="Initialize the grid">
+    Every cell starts with all possible tile options available. In this implementation, the grid is created as a flat array where each cell knows about every tile that could potentially occupy it.
+
+    ```javascript sketch.js
+    function startOver() {
+      for (let i = 0; i < DIM * DIM; i++) {
+        grid[i] = new Cell(tiles.length);
+      }
+      w = width / DIM;
+      h = height / DIM;
+    }
+    ```
+  </Step>
+
+  <Step title="Select cell with lowest entropy">
+    Find all uncollapsed cells and sort them by the number of remaining options (entropy). The cell with the fewest possibilities is selected first, with random selection among cells with equal entropy.
+
+    ```javascript sketch.js
+    // Pick cell with least entropy
+    var gridCopy = grid.slice();
+    gridCopy = gridCopy.filter(a => !a.collapsed);
+
+    if (gridCopy.length == 0) {
+      noLoop();
+      return;
+    }
+
+    gridCopy.sort((a, b) => {
+      return a.options.length - b.options.length
+    })
+
+    let len = gridCopy[0].options.length;
+    let stopIndex = 0;
+
+    for (let i = 0; i < gridCopy.length; i++) {
+      if (gridCopy[i].options.length > len) {
+        stopIndex = i;
+        break;
+      }
+    }
+
+    stopIndex && gridCopy.splice(stopIndex);
+    const cell = random(gridCopy);
+    ```
+  </Step>
+
+  <Step title="Collapse the selected cell">
+    Choose one random tile from the cell's remaining options and mark the cell as collapsed. This fixes the cell's state permanently.
+
+    ```javascript sketch.js
+    cell.collapsed = true;
+
+    const pick = random(cell.options);
+    if (pick === undefined) {
+      startOver()
+      return;
+    }
+
+    cell.options = [pick];
+    ```
+
+    <Note>
+      If no valid option exists (`pick === undefined`), the algorithm has reached a contradiction and must restart from scratch.
+    </Note>
+  </Step>
+
+  <Step title="Propagate constraints to neighbors">
+    Update all neighboring cells by checking which tiles are compatible with the newly collapsed cell. This is where the "wave" of constraints propagates outward.
+
+    ```javascript sketch.js
+    const nextGrid = [];
+    for (let j = 0; j < DIM; j++) {
+      for (let i = 0; i < DIM; i++) {
+        let index = i + j * DIM;
+        if (grid[index].collapsed) {
+          nextGrid[index] = grid[index];
+        } else {
+          let options = new Array(tiles.length).fill(0).map((x, i) => i);
+
+          //* look up
+          if (j > 0) {
+            let up = grid[i + (j - 1) * DIM];
+            let validOptions = [];
+            for (let option of up.options) {
+              let valid = tiles[option].down;
+              validOptions = validOptions.concat(valid);
+            }
+            checkValid(options, validOptions);
+          }
+
+          //* look right
+          if (i < DIM - 1) {
+            let right = grid[i + 1 + j * DIM];
+            let validOptions = [];
+            for (let option of right.options) {
+              let valid = tiles[option].left;
+              validOptions = validOptions.concat(valid);
+            }
+            checkValid(options, validOptions)
+          }
+
+          //* look down
+          if (j < DIM - 1) {
+            let down = grid[i + (j + 1) * DIM];
+            let validOptions = [];
+            for (let option of down.options) {
+              let valid = tiles[option].up;
+              validOptions = validOptions.concat(valid);
+            }
+            checkValid(options, validOptions)
+          }
+
+          //* look left
+          if (i > 0) {
+            let left = grid[i - 1 + j * DIM];
+            let validOptions = [];
+            for (let option of left.options) {
+              let valid = tiles[option].right;
+              validOptions = validOptions.concat(valid);
+            }
+            checkValid(options, validOptions)
+          }
+          nextGrid[index] = new Cell(options);
+        }
+      }
+    }
+    grid = nextGrid;
+    ```
+  </Step>
+</Steps>
+
+## Constraint checking
+
+The `checkValid()` function removes incompatible tile options from a cell based on its neighbors' constraints. This ensures that only tiles with matching edges remain as valid options.
+
+```javascript sketch.js
+function checkValid(arr, valid) {
+  for (let i = arr.length - 1; i >= 0; i--) {
+    let element = arr[i];
+    if (!valid.includes(element)) {
+      arr.splice(i, 1);
+    }
+  }
+}
+```
+
+<Accordion title="Why iterate backward through the array?">
+  The function iterates backward (`i >= 0; i--`) to safely remove elements while looping. Removing elements from the front would shift array indices and cause the loop to skip elements.
+</Accordion>
+
+## The collapse process
+
+Each iteration of the `draw()` function collapses exactly one cell and updates the entire grid with new constraints. This happens continuously until all cells are collapsed:
+
+1. **Filter uncollapsed cells** - Only cells that haven't been decided yet are candidates
+2. **Sort by entropy** - Cells with fewer options are prioritized
+3. **Random selection** - Among cells with equal lowest entropy, one is randomly chosen
+4. **Collapse** - The cell locks in one random option from its remaining possibilities
+5. **Render** - All collapsed cells are drawn to the canvas
+6. **Propagate** - Every cell recalculates its valid options based on all four neighbors
+
+<Warning>
+  The algorithm can reach a state where a cell has zero valid options. When this happens, the implementation calls `startOver()` to reset the entire grid and begin again.
+</Warning>
+
+## Visual feedback during generation
+
+While the algorithm runs, uncollapsed cells display their entropy as numbers. This gives you real-time insight into how the algorithm is progressing:
+
+```javascript sketch.js
+for (let i = 0; i < DIM; i++) {
+  for (let j = 0; j < DIM; j++) {
+    if (!grid[i + j * DIM].collapsed) {
+      fill(27);
+      rect(i * w, j * h, w, h);
+      fill(0);
+      if(grid[i + j * DIM].options.length < tiles.length) {
+        fill(255);
+      }
+      text(grid[i + j * DIM].options.length, (i * w) + (w / 2), (j * h) + (h / 2));
+    }
+  }
+}
+```
+
+<Tip>
+  Cells that have been constrained (fewer than the maximum options) are shown with white text, while cells with all options still available use black text.
+</Tip>
+
+## Algorithm termination
+
+The algorithm stops when there are no more uncollapsed cells in the grid:
+
+```javascript sketch.js
+if (gridCopy.length == 0) {
+  noLoop();
+  return;
+}
+```
+
+At this point, every cell has been collapsed to a single tile, and the pattern generation is complete.
